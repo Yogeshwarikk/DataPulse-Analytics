@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DataPulse Analytics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="login-page">
+  <div class="login-box">
+    <div class="login-logo">◈ DataPulse</div>
+    <h2>Sign in to your workspace</h2>
+    <p class="login-sub">Analytics platform for your team</p>
+    <div id="loginError" class="error-msg" style="display:none"></div>
+    <input type="email" id="loginEmail" placeholder="Email address" value="admin@datapulse.com"/>
+    <input type="password" id="loginPass" placeholder="Password" value="admin123"/>
+    <button onclick="login()" class="btn-primary">Sign In →</button>
+    <p class="login-hint">Default: admin@datapulse.com / admin123</p>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="app" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">◈ <span>DataPulse</span></div>
+    <nav class="nav">
+      <a class="nav-item active" onclick="showPage('dashboard')" data-page="dashboard"><span>▦</span> Dashboard</a>
+      <a class="nav-item" onclick="showPage('datasets')" data-page="datasets"><span>⊞</span> Datasets</a>
+      <a class="nav-item" onclick="showPage('charts')" data-page="charts"><span>↗</span> Charts</a>
+      <a class="nav-item" onclick="showPage('annotations')" data-page="annotations"><span>◎</span> Annotations</a>
+      <a class="nav-item admin-only" onclick="showPage('users')" data-page="users"><span>👥</span> Users</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-avatar" id="sidebarAvatar">AK</div>
+      <div>
+        <div class="user-name" id="sidebarName">Loading...</div>
+        <div class="user-role" id="sidebarRole">analyst</div>
+      </div>
+      <button onclick="logout()" class="logout-btn" title="Logout">⏻</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- DASHBOARD PAGE -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header">
+        <div><h1 class="page-title">Dashboard</h1><p class="page-sub">Overview of your analytics workspace</p></div>
+      </div>
+      <div class="kpi-grid" id="statsGrid">
+        <div class="kpi-card accent-green"><div class="kpi-label">Total Datasets</div><div class="kpi-value" id="stat-datasets">—</div></div>
+        <div class="kpi-card accent-blue"><div class="kpi-label">Total Rows</div><div class="kpi-value" id="stat-rows">—</div></div>
+        <div class="kpi-card accent-pink"><div class="kpi-label">Annotations</div><div class="kpi-value" id="stat-annotations">—</div></div>
+        <div class="kpi-card accent-amber"><div class="kpi-label">Team Members</div><div class="kpi-value" id="stat-users">—</div></div>
+      </div>
+      <div class="chart-card" style="margin-top:0">
+        <div class="chart-title" style="margin-bottom:16px">Recent Datasets</div>
+        <div id="recentDatasets" class="recent-list">Loading...</div>
+      </div>
+    </div>
+
+    <!-- DATASETS PAGE -->
+    <div id="page-datasets" class="page">
+      <div class="page-header">
+        <div><h1 class="page-title">Datasets</h1><p class="page-sub">Upload, browse and explore your data</p></div>
+        <button class="btn-primary" onclick="document.getElementById('uploadInput').click()">↑ Upload CSV</button>
+        <input type="file" id="uploadInput" accept=".csv" style="display:none" onchange="uploadCSV(this)"/>
+      </div>
+
+      <div id="uploadProgress" style="display:none" class="upload-progress">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <span id="progressText">Uploading...</span>
+      </div>
+
+      <!-- DATASET LIST -->
+      <div id="datasetList" class="dataset-grid">Loading...</div>
+
+      <!-- DATA EXPLORER (shown when dataset selected) -->
+      <div id="dataExplorer" style="display:none" class="chart-card">
+        <div class="explorer-header">
+          <div>
+            <div class="chart-title" id="explorerTitle">Dataset Explorer</div>
+            <div class="chart-sub" id="explorerSub"></div>
+          </div>
+          <div class="explorer-actions">
+            <input type="text" id="searchInput" placeholder="Search data..." oninput="searchData()" class="search-input"/>
+            <button class="btn-outline" onclick="exportCSV()">↓ CSV</button>
+            <button class="btn-outline" onclick="exportPDF()">↓ PDF</button>
+            <button class="btn-outline" onclick="closeExplorer()">✕ Close</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="dataTableWrap">
+          <table class="data-table" id="dataTable">
+            <thead id="dataTableHead"></thead>
+            <tbody id="dataTableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="tableInfo">— rows</span>
+          <div class="pagination">
+            <button class="btn-outline sm" onclick="prevPage()">‹ Prev</button>
+            <span id="pageInfo">Page 1</span>
+            <button class="btn-outline sm" onclick="nextPage()">Next ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARTS PAGE -->
+    <div id="page-charts" class="page">
+      <div class="page-header">
+        <div><h1 class="page-title">Charts & Reports</h1><p class="page-sub">Create and save visualizations</p></div>
+      </div>
+      <div class="chart-builder chart-card">
+        <div class="chart-title" style="margin-bottom:16px">Chart Builder</div>
+        <div class="builder-controls">
+          <div class="control-group">
+            <label>Dataset</label>
+            <select id="chartDataset" onchange="loadChartColumns()"><option value="">Select dataset...</option></select>
+          </div>
+          <div class="control-group">
+            <label>Chart Type</label>
+            <select id="chartType">
+              <option value="bar">Bar Chart</option>
+              <option value="line">Line Chart</option>
+              <option value="pie">Pie Chart</option>
+              <option value="doughnut">Doughnut</option>
+              <option value="scatter">Scatter Plot</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label>X Axis / Label</label>
+            <select id="chartX"><option value="">Select column...</option></select>
+          </div>
+          <div class="control-group">
+            <label>Y Axis / Value</label>
+            <select id="chartY"><option value="">Select column...</option></select>
+          </div>
+          <div class="control-group">
+            <label>Chart Title</label>
+            <input type="text" id="chartTitle" placeholder="My Chart"/>
+          </div>
+          <div class="control-group" style="align-self:flex-end;display:flex;gap:8px">
+            <button class="btn-primary" onclick="generateChart()">Generate →</button>
+            <button class="btn-outline" onclick="saveChart()">Save Chart</button>
+          </div>
+        </div>
+        <div style="position:relative;height:320px;margin-top:20px">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card" style="margin-top:16px">
+        <div class="chart-title" style="margin-bottom:16px">Saved Charts</div>
+        <div id="savedChartsList" class="recent-list">No saved charts yet.</div>
+      </div>
+    </div>
+
+    <!-- ANNOTATIONS PAGE -->
+    <div id="page-annotations" class="page">
+      <div class="page-header">
+        <div><h1 class="page-title">Annotations</h1><p class="page-sub">Comments and notes on your data</p></div>
+      </div>
+      <div class="chart-card">
+        <div class="builder-controls" style="margin-bottom:16px">
+          <div class="control-group">
+            <label>Dataset</label>
+            <select id="annotDataset" onchange="loadAnnotations()"><option value="">Select dataset...</option></select>
+          </div>
+          <div class="control-group" style="flex:2">
+            <label>Add Comment</label>
+            <input type="text" id="annotComment" placeholder="Write your annotation..."/>
+          </div>
+          <div class="control-group" style="align-self:flex-end">
+            <button class="btn-primary" onclick="addAnnotation()">Add Note</button>
+          </div>
+        </div>
+        <div id="annotationsList" class="annotations-list">Select a dataset to view annotations.</div>
+      </div>
+    </div>
+
+    <!-- USERS PAGE (Admin only) -->
+    <div id="page-users" class="page">
+      <div class="page-header">
+        <div><h1 class="page-title">User Management</h1><p class="page-sub">Manage your analytics team</p></div>
+        <button class="btn-primary" onclick="showAddUser()">+ Add Analyst</button>
+      </div>
+
+      <div id="addUserForm" class="chart-card" style="display:none;margin-bottom:16px">
+        <div class="chart-title" style="margin-bottom:12px">Add New Analyst</div>
+        <div class="builder-controls">
+          <div class="control-group"><label>Full Name</label><input type="text" id="newName" placeholder="John Doe"/></div>
+          <div class="control-group"><label>Email</label><input type="email" id="newEmail" placeholder="john@company.com"/></div>
+          <div class="control-group"><label>Password</label><input type="password" id="newPass" placeholder="Min 6 chars"/></div>
+          <div class="control-group"><label>Role</label>
+            <select id="newRole"><option value="analyst">Analyst</option><option value="admin">Admin</option></select>
+          </div>
+          <div class="control-group" style="align-self:flex-end;display:flex;gap:8px">
+            <button class="btn-primary" onclick="createUser()">Create</button>
+            <button class="btn-outline" onclick="document.getElementById('addUserForm').style.display='none'">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <table class="data-table" style="width:100%">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody id="userTableBody">Loading...</tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ANNOTATION MODAL (for data table) -->
+<div id="annotModal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h3>Add Annotation</h3>
+    <p id="annotModalContext" style="color:var(--text2);font-size:13px;margin:8px 0 12px"></p>
+    <textarea id="annotModalText" placeholder="Write your note..." rows="4"></textarea>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn-primary" onclick="submitAnnotationFromModal()">Save Note</button>
+      <button class="btn-outline" onclick="closeAnnotModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
